@@ -394,7 +394,7 @@
           </div>
           <div>
             <div class="field-header"><label for="lng">Longitud</label></div>
-            <input id="lng" type="number" step="0.000005" value="-5.20170915" />
+            <input id="lng" type="number" step="0.000005" value="-5.20173286" />
           </div>
         </div>
       </div>
@@ -479,10 +479,10 @@
     const MAPTILER_KEY = "8IAHElVaCDb6hDmG2PrN";
     config.apiKey = MAPTILER_KEY;
 
-    // Posición inicial ajustada planimétricamente (+0.8 m E, -2.4 m S respecto al GPS de Metashape)
+    // Posición inicial ajustada planimétricamente (-1.2 m E, -2.4 m S respecto al GPS de Metashape)
     // para encajar los muros y el torreón con la ortofoto satélite de MapTiler.
     const DEFAULTS = {
-      lng: -5.20170915,
+      lng: -5.20173286,
       lat: 40.74401775,
       altitude: 0.0,
       altRef: "ground",

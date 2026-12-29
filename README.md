@@ -9,7 +9,7 @@ Visor web interactivo del modelo fotogramétrico 3D del **Torreón Zurraquín** 
 
 ## Georreferencia inicial
 Extraída directamente del proyecto de Agisoft Metashape:
-- **Centro de la torre:** `40.74403936, -5.20171864` (WGS84)
+- **Centro de la torre:** `40.74401775, -5.20173286` (WGS84, con corrección planimétrica `-1.2 m E, -2.4 m S` respecto al GPS bruto de Metashape `40.74403936, -5.20171864`)
 - **Orientación:** `heading = 0°` (el modelo está exactamente en ENU: `+X` Este, `+Y` Arriba, `-Z` Norte)
 - **Corrección vertical:** desplazado `-959.4788 m` en `Y` para dejar la base en `Y = 0` y colocarlo sobre el terreno (`AltitudeReference.GROUND`).
 
