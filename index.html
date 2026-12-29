@@ -1,0 +1,796 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Torreón Zurraquín — Visor 3D</title>
+  <link
+    href="https://cdn.maptiler.com/maptiler-sdk-js/v5.0.0/maptiler-sdk.css"
+    rel="stylesheet"
+  />
+  <script type="importmap">
+    {
+      "imports": {
+        "@maptiler/sdk": "https://cdn.maptiler.com/maptiler-sdk-js/v5.0.0/maptiler-sdk.min.mjs",
+        "@maptiler/3d": "https://cdn.maptiler.com/maptiler-3d/v5.0.0/maptiler-3d.min.mjs"
+      }
+    }
+  </script>
+  <style>
+    :root {
+      --bg-panel: rgba(16, 22, 29, 0.84);
+      --border: rgba(255, 255, 255, 0.14);
+      --text: #f3f6f9;
+      --muted: #aab6c3;
+      --accent: #38bdf8;
+      --accent-hover: #0ea5e9;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    html,
+    body,
+    #map {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      background: #0d1218;
+      color: var(--text);
+    }
+
+    .badge-title {
+      position: absolute;
+      top: 14px;
+      left: 14px;
+      z-index: 10;
+      background: var(--bg-panel);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 10px 14px;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+      max-width: calc(100vw - 90px);
+    }
+
+    .badge-title h1 {
+      margin: 0;
+      font-size: 15px;
+      font-weight: 700;
+      letter-spacing: 0.01em;
+    }
+
+    .badge-title p {
+      margin: 3px 0 0;
+      font-size: 12px;
+      color: var(--muted);
+    }
+
+    .loading-pill {
+      position: absolute;
+      bottom: 28px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 20;
+      background: var(--bg-panel);
+      backdrop-filter: blur(10px);
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      padding: 8px 16px;
+      font-size: 13px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4);
+      transition: opacity 0.25s ease;
+    }
+
+    .loading-pill.hidden {
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    .spinner {
+      width: 14px;
+      height: 14px;
+      border: 2px solid rgba(255, 255, 255, 0.25);
+      border-top-color: var(--accent);
+      border-radius: 50%;
+      animation: spin 0.8s linear infinite;
+    }
+
+    @keyframes spin {
+      to {
+        transform: rotate(360deg);
+      }
+    }
+
+    .toggle-panel-btn {
+      position: absolute;
+      top: 14px;
+      right: 14px;
+      z-index: 15;
+      background: var(--bg-panel);
+      backdrop-filter: blur(10px);
+      border: 1px solid var(--border);
+      color: var(--text);
+      border-radius: 10px;
+      padding: 9px 12px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      box-shadow: 0 6px 20px rgba(0, 0, 0, 0.35);
+    }
+
+    .toggle-panel-btn:hover {
+      border-color: var(--accent);
+    }
+
+    .panel {
+      position: absolute;
+      top: 58px;
+      right: 14px;
+      z-index: 14;
+      width: 300px;
+      max-height: calc(100vh - 82px);
+      overflow-y: auto;
+      background: var(--bg-panel);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 14px;
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
+      font-size: 12.5px;
+    }
+
+    .panel.collapsed {
+      display: none;
+    }
+
+    .section {
+      margin-bottom: 14px;
+      padding-bottom: 12px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+    }
+
+    .section:last-child {
+      margin-bottom: 0;
+      padding-bottom: 0;
+      border-bottom: none;
+    }
+
+    .section-title {
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--muted);
+      margin: 0 0 8px;
+      font-weight: 700;
+    }
+
+    .btn-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px;
+    }
+
+    .btn-row.four {
+      grid-template-columns: repeat(4, 1fr);
+    }
+
+    button.ctrl-btn {
+      background: rgba(255, 255, 255, 0.08);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      color: var(--text);
+      border-radius: 8px;
+      padding: 6px 8px;
+      font-size: 11.5px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.15s ease, border-color 0.15s ease;
+    }
+
+    button.ctrl-btn:hover {
+      background: rgba(255, 255, 255, 0.16);
+      border-color: rgba(255, 255, 255, 0.3);
+    }
+
+    button.ctrl-btn.active {
+      background: rgba(56, 189, 248, 0.24);
+      border-color: var(--accent);
+      color: #e0f2fe;
+    }
+
+    button.ctrl-btn.primary {
+      width: 100%;
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #082f49;
+      padding: 8px 10px;
+      margin-top: 6px;
+    }
+
+    button.ctrl-btn.primary:hover {
+      background: var(--accent-hover);
+      border-color: var(--accent-hover);
+    }
+
+    .field {
+      margin-bottom: 9px;
+    }
+
+    .field:last-child {
+      margin-bottom: 0;
+    }
+
+    .field-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 3px;
+      font-size: 12px;
+    }
+
+    .field-header span.val {
+      color: var(--accent);
+      font-variant-numeric: tabular-nums;
+      font-weight: 600;
+    }
+
+    input[type="range"] {
+      width: 100%;
+      accent-color: var(--accent);
+      cursor: pointer;
+    }
+
+    input[type="number"],
+    select {
+      width: 100%;
+      background: rgba(0, 0, 0, 0.35);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      color: var(--text);
+      border-radius: 7px;
+      padding: 5px 8px;
+      font-size: 12px;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .grid-2 {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px;
+    }
+
+    .checkbox-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-top: 6px;
+      cursor: pointer;
+      user-select: none;
+    }
+
+    .checkbox-row input {
+      accent-color: var(--accent);
+      width: 15px;
+      height: 15px;
+      cursor: pointer;
+    }
+
+    .info-line {
+      font-size: 11.5px;
+      color: var(--muted);
+      line-height: 1.45;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .copy-feedback {
+      margin-top: 5px;
+      font-size: 11px;
+      color: #86efac;
+      min-height: 15px;
+      text-align: center;
+    }
+
+    .alt-nudge {
+      display: grid;
+      grid-template-columns: 1fr 1fr 1fr 1fr;
+      gap: 4px;
+      margin-top: 4px;
+    }
+
+    .alt-nudge button {
+      padding: 4px;
+      font-size: 11px;
+    }
+
+    @media (max-width: 640px) {
+      .panel {
+        width: calc(100vw - 28px);
+        max-height: 55vh;
+      }
+      .badge-title p {
+        display: none;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div id="map"></div>
+
+  <div class="badge-title">
+    <h1>Torreón Zurraquín</h1>
+    <p id="subtitle">Cargando modelo 3D…</p>
+  </div>
+
+  <button id="togglePanel" class="toggle-panel-btn" type="button">Ajustes</button>
+
+  <div id="panel" class="panel collapsed">
+    <div class="section">
+      <div class="section-title">Mapa base</div>
+      <div class="btn-row four" id="styleButtons">
+        <button class="ctrl-btn active" data-style="satellite" type="button">Sat.</button>
+        <button class="ctrl-btn" data-style="hybrid" type="button">Híbr.</button>
+        <button class="ctrl-btn" data-style="streets" type="button">Calles</button>
+        <button class="ctrl-btn" data-style="topo" type="button">Topo</button>
+      </div>
+      <label class="checkbox-row">
+        <input id="terrainToggle" type="checkbox" checked />
+        <span>Activar relieve 3D del terreno</span>
+      </label>
+    </div>
+
+    <div class="section">
+      <div class="section-title">Vistas</div>
+      <div class="btn-row">
+        <button id="btnCenter" class="ctrl-btn" type="button">Centrar torreón</button>
+        <button id="btnTop" class="ctrl-btn" type="button">Vista cenital</button>
+        <button id="btnResnap" class="ctrl-btn" type="button">Reajustar suelo</button>
+        <button id="btnReset" class="ctrl-btn" type="button">Restablecer</button>
+      </div>
+    </div>
+
+    <div class="section">
+      <div class="section-title">Ajuste fino del modelo</div>
+
+      <div class="field">
+        <div class="field-header">
+          <label for="altRef">Referencia de altitud</label>
+        </div>
+        <select id="altRef">
+          <option value="ground" selected>Sobre el terreno (GROUND)</option>
+          <option value="msl">Nivel del mar (MEAN_SEA_LEVEL)</option>
+        </select>
+      </div>
+
+      <div class="field">
+        <div class="field-header">
+          <label for="altitude">Altitud (m)</label>
+          <span class="val" id="altitudeVal">0.0 m</span>
+        </div>
+        <input id="altitude" type="range" min="-20" max="30" step="0.1" value="0" />
+        <div class="alt-nudge">
+          <button class="ctrl-btn" data-alt="-1" type="button">-1 m</button>
+          <button class="ctrl-btn" data-alt="-0.2" type="button">-0.2</button>
+          <button class="ctrl-btn" data-alt="0.2" type="button">+0.2</button>
+          <button class="ctrl-btn" data-alt="1" type="button">+1 m</button>
+        </div>
+      </div>
+
+      <div class="field">
+        <div class="grid-2">
+          <div>
+            <div class="field-header"><label for="lat">Latitud</label></div>
+            <input id="lat" type="number" step="0.000005" value="40.74403936" />
+          </div>
+          <div>
+            <div class="field-header"><label for="lng">Longitud</label></div>
+            <input id="lng" type="number" step="0.000005" value="-5.20171864" />
+          </div>
+        </div>
+      </div>
+
+      <div class="field">
+        <div class="field-header">
+          <label for="heading">Giro / Heading</label>
+          <span class="val" id="headingVal">0.0°</span>
+        </div>
+        <input id="heading" type="range" min="-180" max="180" step="0.5" value="0" />
+      </div>
+
+      <div class="field">
+        <div class="field-header">
+          <label for="scale">Escala</label>
+          <span class="val" id="scaleVal">1.00×</span>
+        </div>
+        <input id="scale" type="range" min="0.5" max="2.0" step="0.01" value="1" />
+      </div>
+
+      <div class="field">
+        <div class="field-header">
+          <label for="light">Luz ambiental</label>
+          <span class="val" id="lightVal">2.4</span>
+        </div>
+        <input id="light" type="range" min="0.5" max="5.0" step="0.1" value="2.4" />
+      </div>
+
+      <button id="btnCopy" class="ctrl-btn primary" type="button">
+        Copiar valores actuales
+      </button>
+      <div id="copyFeedback" class="copy-feedback"></div>
+    </div>
+
+    <div class="section">
+      <div class="section-title">Información</div>
+      <div class="info-line" id="infoBox">
+        Elevación terreno: consultando…<br />
+        Modelo: torreon-zurraquin.glb (7,11 MB)<br />
+        Altura malla: 15,18 m · 199.999 triángulos
+      </div>
+    </div>
+  </div>
+
+  <div id="loading" class="loading-pill">
+    <div class="spinner"></div>
+    <span id="loadingText">Cargando mapa y modelo 3D…</span>
+  </div>
+
+  <script type="module">
+    import { config, Map, MapStyle, NavigationControl } from "@maptiler/sdk";
+    import { Layer3D, AltitudeReference, SourceOrientation } from "@maptiler/3d";
+
+    config.apiKey = "8IAHElVaCDb6hDmG2PrN";
+
+    // Posición y parámetros iniciales extraídos del proyecto de Agisoft Metashape.
+    // El archivo torreon-zurraquin.glb ya está centrado en la torre y con base en Y = 0.
+    const DEFAULTS = {
+      lng: -5.20171864,
+      lat: 40.74403936,
+      altitude: 0.0,
+      altRef: "ground",
+      heading: 0.0,
+      scale: 1.0,
+      light: 2.4,
+      terrain: true
+    };
+
+    const MODEL_URL = "./torreon-zurraquin.glb";
+    const STYLE_MAP = {
+      satellite: MapStyle.SATELLITE,
+      hybrid: MapStyle.HYBRID,
+      streets: MapStyle.STREETS,
+      topo: MapStyle.TOPO
+    };
+
+    const state = { ...DEFAULTS };
+    let meshItem = null;
+    let layer3D = null;
+    let autoSnappedToTerrain = false;
+    let userAdjustedAltitude = false;
+
+    const map = new Map({
+      container: "map",
+      style: MapStyle.SATELLITE,
+      center: [DEFAULTS.lng, DEFAULTS.lat],
+      zoom: 19.2,
+      pitch: 62,
+      bearing: -35,
+      maxPitch: 85,
+      terrain: DEFAULTS.terrain,
+      terrainExaggeration: 1
+    });
+
+    map.addControl(new NavigationControl({ visualizePitch: true }), "bottom-right");
+
+    const $ = (id) => document.getElementById(id);
+    const loadingEl = $("loading");
+    const loadingTextEl = $("loadingText");
+    const subtitleEl = $("subtitle");
+    const infoBoxEl = $("infoBox");
+
+    function getAltRefEnum(ref) {
+      return ref === "msl"
+        ? AltitudeReference.MEAN_SEA_LEVEL
+        : AltitudeReference.GROUND;
+    }
+
+    function updateInfoBox() {
+      const elev = map.queryTerrainElevation([state.lng, state.lat]);
+      const elevTxt =
+        typeof elev === "number" && Number.isFinite(elev)
+          ? `${elev.toFixed(2)} m s.n.m.`
+          : "no disponible";
+      infoBoxEl.innerHTML =
+        `Elevación terreno: <strong>${elevTxt}</strong><br />` +
+        `Coords: ${state.lat.toFixed(7)}, ${state.lng.toFixed(7)}<br />` +
+        `Modelo: torreon-zurraquin.glb (7,11 MB)<br />` +
+        `Altura malla: 15,18 m · 199.999 triángulos`;
+      return elev;
+    }
+
+    function syncInputsFromState() {
+      $("altRef").value = state.altRef;
+      $("altitude").value = state.altitude;
+      $("altitudeVal").textContent = `${state.altitude.toFixed(1)} m`;
+      $("lat").value = state.lat.toFixed(8);
+      $("lng").value = state.lng.toFixed(8);
+      $("heading").value = state.heading;
+      $("headingVal").textContent = `${state.heading.toFixed(1)}°`;
+      $("scale").value = state.scale;
+      $("scaleVal").textContent = `${state.scale.toFixed(2)}×`;
+      $("light").value = state.light;
+      $("lightVal").textContent = state.light.toFixed(1);
+      $("terrainToggle").checked = state.terrain;
+    }
+
+    function applyStateToMesh() {
+      if (!meshItem || !layer3D) return;
+      meshItem.setAltitudeReference(getAltRefEnum(state.altRef), false);
+      meshItem.setLngLat([state.lng, state.lat], false);
+      meshItem.setAltitude(state.altitude, false);
+      meshItem.setHeading(state.heading, false);
+      meshItem.setScale(state.scale, true);
+      layer3D.setAmbientLight({ intensity: state.light });
+      map.triggerRepaint();
+      updateInfoBox();
+    }
+
+    function snapToTerrain(force = false) {
+      if (!meshItem) return;
+      const elev = map.queryTerrainElevation([state.lng, state.lat]);
+      if (force || (typeof elev === "number" && elev > 1)) {
+        meshItem.setAltitudeReference(getAltRefEnum(state.altRef), false);
+        meshItem.setLngLat([state.lng, state.lat], false);
+        meshItem.setAltitude(state.altitude, true);
+        map.triggerRepaint();
+        if (typeof elev === "number" && elev > 1) {
+          autoSnappedToTerrain = true;
+        }
+      }
+      updateInfoBox();
+    }
+
+    async function ensureLayerAndModel() {
+      if (!layer3D) {
+        layer3D = new Layer3D("torreon-3d-layer");
+        map.addLayer(layer3D);
+        layer3D.setAmbientLight({ intensity: state.light, color: 0xffffff });
+        layer3D.addPointLight("sun-key", {
+          color: 0xfff5e4,
+          intensity: 28,
+          decay: 0.2,
+          lngLat: [DEFAULTS.lng - 0.001, DEFAULTS.lat - 0.001],
+          altitude: 140,
+          altitudeReference: AltitudeReference.GROUND
+        });
+        layer3D.addPointLight("sky-fill", {
+          color: 0xdbeafe,
+          intensity: 14,
+          decay: 0.2,
+          lngLat: [DEFAULTS.lng + 0.001, DEFAULTS.lat + 0.001],
+          altitude: 90,
+          altitudeReference: AltitudeReference.GROUND
+        });
+      }
+
+      if (!meshItem) {
+        loadingTextEl.textContent = "Descargando modelo 3D (7,11 MB)…";
+        meshItem = await layer3D.addMeshFromURL("torreon-zurraquin", MODEL_URL, {
+          lngLat: [state.lng, state.lat],
+          altitude: state.altitude,
+          altitudeReference: getAltRefEnum(state.altRef),
+          heading: state.heading,
+          scale: state.scale,
+          sourceOrientation: SourceOrientation.Y_UP
+        });
+      }
+
+      applyStateToMesh();
+      subtitleEl.textContent = `${state.lat.toFixed(6)}, ${state.lng.toFixed(6)}`;
+      loadingEl.classList.add("hidden");
+    }
+
+    map.on("ready", async () => {
+      try {
+        await ensureLayerAndModel();
+      } catch (err) {
+        console.error("Error cargando el modelo 3D:", err);
+        loadingTextEl.textContent = `Error al cargar el modelo: ${err.message}`;
+        subtitleEl.textContent = "Error al cargar el GLB";
+      }
+    });
+
+    // Reancla automáticamente el modelo en cuanto terminan de llegar las teselas de terreno
+    map.on("idle", () => {
+      if (!meshItem) return;
+      if (!autoSnappedToTerrain && !userAdjustedAltitude) {
+        snapToTerrain(false);
+      } else {
+        updateInfoBox();
+      }
+    });
+
+    // Interacción del panel
+    $("togglePanel").addEventListener("click", () => {
+      $("panel").classList.toggle("collapsed");
+    });
+
+    $("styleButtons").addEventListener("click", (e) => {
+      const btn = e.target.closest("button[data-style]");
+      if (!btn) return;
+      const key = btn.dataset.style;
+      if (!STYLE_MAP[key]) return;
+      document
+        .querySelectorAll("#styleButtons button")
+        .forEach((b) => b.classList.toggle("active", b === btn));
+      map.setStyle(STYLE_MAP[key]);
+      // MapTiler SDK v5 re-emite style.load al cambiar estilo; re-añadimos la capa 3D
+      map.once("style.load", () => {
+        if (state.terrain) {
+          map.enableTerrain(1);
+        } else {
+          map.disableTerrain();
+        }
+        autoSnappedToTerrain = false;
+        // Recrear la capa si el cambio de estilo la eliminó
+        if (layer3D && !map.getLayer(layer3D.id)) {
+          layer3D = null;
+          meshItem = null;
+          ensureLayerAndModel().catch(console.error);
+        }
+      });
+    });
+
+    $("terrainToggle").addEventListener("change", (e) => {
+      state.terrain = e.target.checked;
+      if (state.terrain) {
+        map.enableTerrain(1);
+      } else {
+        map.disableTerrain();
+      }
+      autoSnappedToTerrain = false;
+      setTimeout(() => snapToTerrain(true), 600);
+    });
+
+    $("btnCenter").addEventListener("click", () => {
+      map.flyTo({
+        center: [state.lng, state.lat],
+        zoom: 19.2,
+        pitch: 62,
+        bearing: -35,
+        duration: 900
+      });
+    });
+
+    $("btnTop").addEventListener("click", () => {
+      map.flyTo({
+        center: [state.lng, state.lat],
+        zoom: 19.6,
+        pitch: 0,
+        bearing: 0,
+        duration: 900
+      });
+    });
+
+    $("btnResnap").addEventListener("click", () => {
+      snapToTerrain(true);
+    });
+
+    $("btnReset").addEventListener("click", () => {
+      Object.assign(state, DEFAULTS);
+      userAdjustedAltitude = false;
+      autoSnappedToTerrain = false;
+      if (state.terrain) map.enableTerrain(1);
+      else map.disableTerrain();
+      syncInputsFromState();
+      applyStateToMesh();
+    });
+
+    $("altRef").addEventListener("change", (e) => {
+      state.altRef = e.target.value;
+      const elev = map.queryTerrainElevation([state.lng, state.lat]) || 0;
+      if (state.altRef === "msl" && Math.abs(state.altitude) < 50 && elev > 1) {
+        state.altitude = Math.round(elev * 10) / 10;
+        $("altitude").min = Math.floor(elev - 40);
+        $("altitude").max = Math.ceil(elev + 40);
+      } else if (state.altRef === "ground") {
+        if (state.altitude > 100) state.altitude = 0;
+        $("altitude").min = -20;
+        $("altitude").max = 30;
+      }
+      syncInputsFromState();
+      applyStateToMesh();
+    });
+
+    $("altitude").addEventListener("input", (e) => {
+      userAdjustedAltitude = true;
+      state.altitude = parseFloat(e.target.value);
+      $("altitudeVal").textContent = `${state.altitude.toFixed(1)} m`;
+      applyStateToMesh();
+    });
+
+    document.querySelectorAll("button[data-alt]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        userAdjustedAltitude = true;
+        const delta = parseFloat(btn.dataset.alt);
+        state.altitude = Math.round((state.altitude + delta) * 100) / 100;
+        const slider = $("altitude");
+        if (state.altitude < parseFloat(slider.min)) slider.min = Math.floor(state.altitude - 5);
+        if (state.altitude > parseFloat(slider.max)) slider.max = Math.ceil(state.altitude + 5);
+        syncInputsFromState();
+        applyStateToMesh();
+      });
+    });
+
+    $("lat").addEventListener("change", (e) => {
+      const v = parseFloat(e.target.value);
+      if (Number.isFinite(v)) {
+        state.lat = v;
+        applyStateToMesh();
+        subtitleEl.textContent = `${state.lat.toFixed(6)}, ${state.lng.toFixed(6)}`;
+      }
+    });
+
+    $("lng").addEventListener("change", (e) => {
+      const v = parseFloat(e.target.value);
+      if (Number.isFinite(v)) {
+        state.lng = v;
+        applyStateToMesh();
+        subtitleEl.textContent = `${state.lat.toFixed(6)}, ${state.lng.toFixed(6)}`;
+      }
+    });
+
+    $("heading").addEventListener("input", (e) => {
+      state.heading = parseFloat(e.target.value);
+      $("headingVal").textContent = `${state.heading.toFixed(1)}°`;
+      applyStateToMesh();
+    });
+
+    $("scale").addEventListener("input", (e) => {
+      state.scale = parseFloat(e.target.value);
+      $("scaleVal").textContent = `${state.scale.toFixed(2)}×`;
+      applyStateToMesh();
+    });
+
+    $("light").addEventListener("input", (e) => {
+      state.light = parseFloat(e.target.value);
+      $("lightVal").textContent = state.light.toFixed(1);
+      applyStateToMesh();
+    });
+
+    $("btnCopy").addEventListener("click", async () => {
+      const payload = JSON.stringify(
+        {
+          lat: Number(state.lat.toFixed(8)),
+          lng: Number(state.lng.toFixed(8)),
+          altitude: Number(state.altitude.toFixed(2)),
+          altRef: state.altRef,
+          heading: Number(state.heading.toFixed(2)),
+          scale: Number(state.scale.toFixed(3)),
+          light: Number(state.light.toFixed(2))
+        },
+        null,
+        2
+      );
+      try {
+        await navigator.clipboard.writeText(payload);
+        $("copyFeedback").textContent = "Valores copiados al portapapeles";
+      } catch {
+        $("copyFeedback").textContent = "Copia desde la consola del navegador";
+        console.log("Valores actuales:\n" + payload);
+      }
+      setTimeout(() => {
+        $("copyFeedback").textContent = "";
+      }, 2500);
+    });
+
+    syncInputsFromState();
+  </script>
+</body>
+</html>
