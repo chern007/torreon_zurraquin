@@ -448,7 +448,8 @@
     import { config, Map, MapStyle, NavigationControl } from "@maptiler/sdk";
     import { Layer3D, AltitudeReference, SourceOrientation } from "@maptiler/3d";
 
-    config.apiKey = "8IAHElVaCDb6hDmG2PrN";
+    const MAPTILER_KEY = "8IAHElVaCDb6hDmG2PrN";
+    config.apiKey = MAPTILER_KEY;
 
     // Posición y parámetros iniciales extraídos del proyecto de Agisoft Metashape.
     // El archivo torreon-zurraquin.glb ya está centrado en la torre y con base en Y = 0.
@@ -471,11 +472,24 @@
     };
 
     const MODEL_URL = "./torreon-zurraquin.glb";
-    const STYLE_MAP = {
-      satellite: MapStyle.SATELLITE,
-      hybrid: MapStyle.HYBRID,
-      streets: MapStyle.STREETS,
-      topo: MapStyle.TOPO
+    // Usamos capas raster bajo la capa 3D en lugar de map.setStyle() porque en @maptiler/3d v5.0.0
+    // setStyle() elimina la capa interna "webgl-manager-layer" y su singleton no la vuelve a crear.
+    const RASTER_BASEMAPS = {
+      hybrid: {
+        tiles: [`https://api.maptiler.com/maps/hybrid/{z}/{x}/{y}.jpg?key=${MAPTILER_KEY}`],
+        tileSize: 512,
+        maxzoom: 22
+      },
+      streets: {
+        tiles: [`https://api.maptiler.com/maps/streets-v4/{z}/{x}/{y}.png?key=${MAPTILER_KEY}`],
+        tileSize: 512,
+        maxzoom: 22
+      },
+      topo: {
+        tiles: [`https://api.maptiler.com/maps/topo-v4/{z}/{x}/{y}.png?key=${MAPTILER_KEY}`],
+        tileSize: 512,
+        maxzoom: 22
+      }
     };
 
     const state = { ...DEFAULTS };
@@ -633,30 +647,58 @@
       $("panel").classList.toggle("collapsed");
     });
 
+    function setBasemap(key) {
+      // Ocultar capas raster alternativas previas
+      Object.keys(RASTER_BASEMAPS).forEach((k) => {
+        const lid = `basemap-${k}-layer`;
+        if (map.getLayer(lid)) {
+          map.setLayoutProperty(lid, "visibility", "none");
+        }
+      });
+
+      if (key === "satellite" || !RASTER_BASEMAPS[key]) {
+        map.triggerRepaint();
+        return;
+      }
+
+      const sid = `basemap-${key}-src`;
+      const lid = `basemap-${key}-layer`;
+      if (!map.getSource(sid)) {
+        map.addSource(sid, {
+          type: "raster",
+          ...RASTER_BASEMAPS[key]
+        });
+      }
+      if (!map.getLayer(lid)) {
+        // Insertar siempre por debajo de la capa 3D para no tapar nunca el torreón
+        const beforeId =
+          (map.getLayer("webgl-manager-layer") && "webgl-manager-layer") ||
+          (layer3D && map.getLayer(layer3D.id) && layer3D.id) ||
+          undefined;
+        map.addLayer(
+          {
+            id: lid,
+            type: "raster",
+            source: sid,
+            paint: { "raster-opacity": 1 }
+          },
+          beforeId
+        );
+      } else {
+        map.setLayoutProperty(lid, "visibility", "visible");
+      }
+      map.triggerRepaint();
+    }
+
     $("styleButtons").addEventListener("click", (e) => {
       const btn = e.target.closest("button[data-style]");
       if (!btn) return;
       const key = btn.dataset.style;
-      if (!STYLE_MAP[key]) return;
+      if (key !== "satellite" && !RASTER_BASEMAPS[key]) return;
       document
         .querySelectorAll("#styleButtons button")
         .forEach((b) => b.classList.toggle("active", b === btn));
-      map.setStyle(STYLE_MAP[key]);
-      // MapTiler SDK v5 re-emite style.load al cambiar estilo; re-añadimos la capa 3D
-      map.once("style.load", () => {
-        if (state.terrain) {
-          map.enableTerrain(1);
-        } else {
-          map.disableTerrain();
-        }
-        autoSnappedToTerrain = false;
-        // Recrear la capa si el cambio de estilo la eliminó
-        if (layer3D && !map.getLayer(layer3D.id)) {
-          layer3D = null;
-          meshItem = null;
-          ensureLayerAndModel().catch(console.error);
-        }
-      });
+      setBasemap(key);
     });
 
     $("terrainToggle").addEventListener("change", (e) => {
