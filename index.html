@@ -341,9 +341,12 @@
         <button class="ctrl-btn" data-style="topo" type="button">Topo</button>
       </div>
       <label class="checkbox-row">
-        <input id="terrainToggle" type="checkbox" checked />
-        <span>Activar relieve 3D del terreno</span>
+        <input id="terrainToggle" type="checkbox" />
+        <span>Activar relieve 3D del terreno (experimental)</span>
       </label>
+      <div class="info-line" style="margin-top: 4px; font-size: 10.5px;">
+        En zoom cercano, el relieve 3D de MapTiler v5 puede ocultar la ortofoto o desplazar la cámara.
+      </div>
     </div>
 
     <div class="section">
@@ -415,9 +418,9 @@
       <div class="field">
         <div class="field-header">
           <label for="light">Luz ambiental</label>
-          <span class="val" id="lightVal">2.4</span>
+          <span class="val" id="lightVal">2.0</span>
         </div>
-        <input id="light" type="range" min="0.5" max="5.0" step="0.1" value="2.4" />
+        <input id="light" type="range" min="0.5" max="5.0" step="0.1" value="2.0" />
       </div>
 
       <button id="btnCopy" class="ctrl-btn primary" type="button">
@@ -456,8 +459,15 @@
       altRef: "ground",
       heading: 0.0,
       scale: 1.0,
-      light: 2.4,
-      terrain: true
+      light: 2.0,
+      terrain: false
+    };
+
+    const INITIAL_VIEW = {
+      center: [-5.20155, 40.74408],
+      zoom: 18.8,
+      pitch: 58,
+      bearing: -35
     };
 
     const MODEL_URL = "./torreon-zurraquin.glb";
@@ -477,13 +487,14 @@
     const map = new Map({
       container: "map",
       style: MapStyle.SATELLITE,
-      center: [DEFAULTS.lng, DEFAULTS.lat],
-      zoom: 19.2,
-      pitch: 62,
-      bearing: -35,
+      center: INITIAL_VIEW.center,
+      zoom: INITIAL_VIEW.zoom,
+      pitch: INITIAL_VIEW.pitch,
+      bearing: INITIAL_VIEW.bearing,
       maxPitch: 85,
       terrain: DEFAULTS.terrain,
-      terrainExaggeration: 1
+      navigationControl: false,
+      geolocateControl: false
     });
 
     map.addControl(new NavigationControl({ visualizePitch: true }), "bottom-right");
@@ -501,13 +512,14 @@
     }
 
     function updateInfoBox() {
-      const elev = map.queryTerrainElevation([state.lng, state.lat]);
-      const elevTxt =
-        typeof elev === "number" && Number.isFinite(elev)
+      const elev = state.terrain ? map.queryTerrainElevation([state.lng, state.lat]) : null;
+      const elevTxt = !state.terrain
+        ? "modo plano (desactivado)"
+        : typeof elev === "number" && Number.isFinite(elev)
           ? `${elev.toFixed(2)} m s.n.m.`
           : "no disponible";
       infoBoxEl.innerHTML =
-        `Elevación terreno: <strong>${elevTxt}</strong><br />` +
+        `Relieve terreno: <strong>${elevTxt}</strong><br />` +
         `Coords: ${state.lat.toFixed(7)}, ${state.lng.toFixed(7)}<br />` +
         `Modelo: torreon-zurraquin.glb (7,11 MB)<br />` +
         `Altura malla: 15,18 m · 199.999 triángulos`;
@@ -563,7 +575,7 @@
         layer3D.setAmbientLight({ intensity: state.light, color: 0xffffff });
         layer3D.addPointLight("sun-key", {
           color: 0xfff5e4,
-          intensity: 28,
+          intensity: 20,
           decay: 0.2,
           lngLat: [DEFAULTS.lng - 0.001, DEFAULTS.lat - 0.001],
           altitude: 140,
@@ -571,7 +583,7 @@
         });
         layer3D.addPointLight("sky-fill", {
           color: 0xdbeafe,
-          intensity: 14,
+          intensity: 12,
           decay: 0.2,
           lngLat: [DEFAULTS.lng + 0.001, DEFAULTS.lat + 0.001],
           altitude: 90,
@@ -606,10 +618,10 @@
       }
     });
 
-    // Reancla automáticamente el modelo en cuanto terminan de llegar las teselas de terreno
+    // Reancla automáticamente solo si el usuario activa el relieve 3D
     map.on("idle", () => {
       if (!meshItem) return;
-      if (!autoSnappedToTerrain && !userAdjustedAltitude) {
+      if (state.terrain && !autoSnappedToTerrain && !userAdjustedAltitude) {
         snapToTerrain(false);
       } else {
         updateInfoBox();
@@ -660,18 +672,18 @@
 
     $("btnCenter").addEventListener("click", () => {
       map.flyTo({
-        center: [state.lng, state.lat],
-        zoom: 19.2,
-        pitch: 62,
-        bearing: -35,
+        center: INITIAL_VIEW.center,
+        zoom: INITIAL_VIEW.zoom,
+        pitch: INITIAL_VIEW.pitch,
+        bearing: INITIAL_VIEW.bearing,
         duration: 900
       });
     });
 
     $("btnTop").addEventListener("click", () => {
       map.flyTo({
-        center: [state.lng, state.lat],
-        zoom: 19.6,
+        center: INITIAL_VIEW.center,
+        zoom: 19.4,
         pitch: 0,
         bearing: 0,
         duration: 900
