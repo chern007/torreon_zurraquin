@@ -460,9 +460,9 @@
     <div class="section">
       <div class="section-title">Información</div>
       <div class="info-line" id="infoBox">
-        Elevación terreno: consultando…<br />
-        Modelo: torreon-zurraquin.glb (7,11 MB)<br />
-        Altura malla: 15,18 m · 199.999 triángulos
+        Relieve terreno: consultando…<br />
+        Modelo: torreon-zurraquin-high_quality.glb (26,15 MB)<br />
+        Altura malla: 15,18 m · 806.661 triángulos
       </div>
     </div>
   </div>
@@ -504,7 +504,27 @@
       bearing: -35
     };
 
-    const MODEL_URL = "./torreon-zurraquin.glb";
+    // Selector de modelo 3D: descomenta la línea que quieras activar y comenta la otra.
+    const MODEL_URL = "./torreon-zurraquin-high_quality.glb"; // Alta calidad (26,15 MB · 806.661 triángulos)
+    // const MODEL_URL = "./torreon-zurraquin.glb";           // Baja calidad (7,11 MB · 199.999 triángulos)
+
+    const MODEL_INFO = {
+      "./torreon-zurraquin-high_quality.glb": {
+        name: "torreon-zurraquin-high_quality.glb",
+        size: "26,15 MB",
+        triangles: "806.661 triángulos"
+      },
+      "./torreon-zurraquin.glb": {
+        name: "torreon-zurraquin.glb",
+        size: "7,11 MB",
+        triangles: "199.999 triángulos"
+      }
+    };
+    const ACTIVE_MODEL = MODEL_INFO[MODEL_URL] || {
+      name: MODEL_URL.replace(/^\.\//, ""),
+      size: "GLB",
+      triangles: ""
+    };
     // Usamos capas raster bajo la capa 3D en lugar de map.setStyle() porque en @maptiler/3d v5.0.0
     // setStyle() elimina la capa interna "webgl-manager-layer" y su singleton no la vuelve a crear.
     const RASTER_BASEMAPS = {
@@ -568,8 +588,9 @@
       infoBoxEl.innerHTML =
         `Relieve terreno: <strong>${elevTxt}</strong><br />` +
         `Coords: ${state.lat.toFixed(7)}, ${state.lng.toFixed(7)}<br />` +
-        `Modelo: torreon-zurraquin.glb (7,11 MB)<br />` +
-        `Altura malla: 15,18 m · 199.999 triángulos`;
+        `Modelo: ${ACTIVE_MODEL.name} (${ACTIVE_MODEL.size})<br />` +
+        `Altura malla: 15,18 m` +
+        (ACTIVE_MODEL.triangles ? ` · ${ACTIVE_MODEL.triangles}` : "");
       return elev;
     }
 
@@ -646,7 +667,7 @@
       }
 
       if (!meshItem) {
-        loadingTextEl.textContent = "Descargando modelo 3D (7,11 MB)…";
+        loadingTextEl.textContent = `Descargando modelo 3D (${ACTIVE_MODEL.size})…`;
         meshItem = await layer3D.addMeshFromURL("torreon-zurraquin", MODEL_URL, {
           lngLat: [state.lng, state.lat],
           altitude: state.altitude,
